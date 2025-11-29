@@ -1,0 +1,121 @@
+﻿#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+//TYPE BEGIN
+typedef struct {
+	int r;
+	int g;
+	int b;
+} Pixel;
+typedef struct {
+	int width;
+	int height;
+	int colorset;
+	Pixel* data;
+} PPM;
+//TYPE END
+//VAR BEGIN
+const char* READ_PATH = "C:\\users\\ASUS\\Desktop\\man.ppm";
+const char* WRITE_PATH = "C:\\users\\ASUS\\Desktop\\man_cut.ppm";
+int ERR_STATE = 0;
+enum {
+	ERR_FILE_NOT_FOUND = 1,
+	ERR_WRONG_FORMAT_HEADER,
+	ERR_ILLEGAL_SIZE,
+	ERR_FILE_BROKEN,
+	ERR_FAILED_TO_WRITE
+};
+PPM inPPM;
+PPM outPPM;
+//VAR END
+//FCUNTION BEGIN
+int checkError() {
+	return ERR_STATE;
+}
+void throwError(int error) {
+	ERR_STATE = error;
+}
+void read() {
+	if (freopen(READ_PATH, "r", stdin) == NULL) {
+		throwError(ERR_FILE_NOT_FOUND);
+		return;
+	}
+	char* FORMAT_HEADER = malloc(sizeof(char*));
+	scanf("%s", FORMAT_HEADER);
+	if (strcmp(FORMAT_HEADER, "P3") != 0) {
+		throwError(ERR_WRONG_FORMAT_HEADER);
+		return;
+	}
+	int width, height, colorset;
+	scanf("%d%d%d", &width, &height, &colorset);
+	if (width <= 0 || height <= 0) {
+		throwError(ERR_ILLEGAL_SIZE);
+		return;
+	}
+	inPPM.width = width;
+	inPPM.height = height;
+	inPPM.colorset = colorset;
+	inPPM.data = malloc(sizeof(Pixel) * width * height);
+	int r, g, b;
+	for (int y = 0; y < height; y++) {
+		for (int x = 0; x < width; x++) {
+			scanf("%d%d%d", &r, &g, &b);
+			inPPM.data[x + y * width].r = r;
+			inPPM.data[x + y * width].g = g;
+			inPPM.data[x + y * width].b = b;
+		}
+	}
+	fclose(stdin);
+	free(FORMAT_HEADER);
+}
+void write() {
+	if (checkError()) {
+		return;
+	}
+	FILE* file = fopen(WRITE_PATH, "wb");
+	if (file == NULL) {
+		throwError(ERR_FAILED_TO_WRITE);
+		return;
+	}
+	int flag = 0;
+	flag |= 0 >= fprintf(file, "P3\n");
+	flag |= 0 >= fprintf(file, "%d %d\n", outPPM.width, outPPM.height);
+	flag |= 0 >= fprintf(file, "%d\n", outPPM.colorset);
+	int N = outPPM.width * outPPM.height;
+	for (int i = 0; i < N; i++) {
+		flag |= 0 >= fprintf(file, "%d\n", outPPM.data[i].r);
+		flag |= 0 >= fprintf(file, "%d\n", outPPM.data[i].g);
+		flag |= 0 >= fprintf(file, "%d\n", outPPM.data[i].b);
+	}
+	if (flag) {
+		throwError(ERR_FAILED_TO_WRITE);
+		return;
+	}
+	fflush(file);
+	fclose(file);
+	free(outPPM.data);
+}
+void handle(int x1, int y1, int x2, int y2) {
+	if (checkError()) {
+		return;
+	}
+	outPPM.width = x2 - x1 + 1;
+	outPPM.height = y2 - y1 + 1;
+	outPPM.colorset = inPPM.colorset;
+	outPPM.data = malloc(sizeof(Pixel) * outPPM.width * outPPM.height);
+	for (int y = 0; y < outPPM.height; y++) {
+		for (int x = 0; x < outPPM.width; x++) {
+			int srcX = x1 + x;
+			int srcY = y1 + y;
+			outPPM.data[x + y * outPPM.width] = inPPM.data[srcX + srcY * inPPM.width];
+		}
+	}
+}
+int main() {
+	read();
+	handle(214, 339, 690, 417);
+	write();
+	free(inPPM.data);
+	return ERR_STATE;
+}
